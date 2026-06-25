@@ -1,0 +1,8 @@
+{
+  "name": "Remix: Google Sheet Viewer",
+  "description": "A responsive and polished viewer app that displays items from Google Sheets with images on top and descriptions below, featuring fuzzy search filters, spreadsheet selection, and custom column mapping.",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}
