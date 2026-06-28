@@ -16,7 +16,8 @@ import {
   Type,
   FileText,
   Tag,
-  CheckSquare
+  CheckSquare,
+  Webhook
 } from "lucide-react";
 import { ColumnMapping } from "../types";
 
@@ -31,6 +32,10 @@ interface SettingsPanelProps {
   setMapping: (val: ColumnMapping) => void;
   onResetDemo: () => void;
   isDemo: boolean;
+  webhookUrl: string;
+  onWebhookUrlChange: (val: string) => void;
+  firstRowIsHeader: boolean;
+  onFirstRowIsHeaderChange: (val: boolean) => void;
 }
 
 export default function SettingsPanel({
@@ -43,7 +48,11 @@ export default function SettingsPanel({
   mapping,
   setMapping,
   onResetDemo,
-  isDemo
+  isDemo,
+  webhookUrl,
+  onWebhookUrlChange,
+  firstRowIsHeader,
+  onFirstRowIsHeaderChange
 }: SettingsPanelProps) {
   const [isExpanded, setIsExpanded] = useState(false);
   const [showMapping, setShowMapping] = useState(false);
@@ -152,6 +161,44 @@ export default function SettingsPanel({
                   </div>
                 </div>
               </form>
+
+              {/* First row is header checkbox */}
+              <label className="inline-flex items-center gap-2.5 cursor-pointer select-none w-fit">
+                <input
+                  type="checkbox"
+                  checked={firstRowIsHeader}
+                  onChange={(e) => {
+                    onFirstRowIsHeaderChange(e.target.checked);
+                    if (url.trim()) onLoad();
+                  }}
+                  className="h-4 w-4 rounded border-neutral-300 accent-neutral-900 cursor-pointer"
+                />
+                <span className="text-sm font-medium text-neutral-700">First row is header</span>
+                <span className="text-xs text-neutral-400 font-sans">
+                  — treat row 1 as column names, not data
+                </span>
+              </label>
+
+              {/* Webhook URL input */}
+              <div className="flex flex-col gap-2">
+                <label className="text-xs font-bold text-neutral-400 uppercase tracking-wider font-mono flex items-center gap-1.5">
+                  <Webhook className="h-3.5 w-3.5" />
+                  Status Webhook URL (optional)
+                </label>
+                <div className="relative">
+                  <Webhook className="absolute left-3.5 top-3 h-4.5 w-4.5 text-neutral-400" />
+                  <input
+                    type="url"
+                    value={webhookUrl}
+                    onChange={(e) => onWebhookUrlChange(e.target.value)}
+                    placeholder="https://your-webhook-endpoint.com/hook"
+                    className="w-full rounded-xl border border-neutral-250 bg-white py-2.5 pl-11 pr-4 text-sm font-sans placeholder-neutral-400 focus:border-neutral-900 focus:outline-hidden transition-colors"
+                  />
+                </div>
+                <p className="text-[11px] text-neutral-400 font-sans leading-relaxed">
+                  When set, clicking a status button will POST all row data to this URL, then refresh the sheet.
+                </p>
+              </div>
 
               {/* Error box */}
               {error && (

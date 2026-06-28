@@ -35,6 +35,13 @@ export default function App() {
   // Status Overrides state (persisted locally)
   const [statusOverrides, setStatusOverrides] = useState<Record<string, string>>({});
 
+  // Webhook configuration
+  const [webhookUrl, setWebhookUrl] = useState("");
+  const [webhookPendingId, setWebhookPendingId] = useState<string | null>(null);
+
+  // Header row configuration
+  const [firstRowIsHeader, setFirstRowIsHeader] = useState(false);
+
   // App UX States
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -72,7 +79,21 @@ export default function App() {
       }
 
       const text = await response.text();
-      const parsed = parseGvizResponse(text);
+      let parsed = parseGvizResponse(text);
+
+      // When "First row is header" is enabled, use the first data row as column names
+      if (firstRowIsHeader && parsed.rows.length > 0) {
+        const firstRow = parsed.rows[0];
+        const newHeaders = parsed.headers.map((h) => String(firstRow[h] ?? h).trim() || h);
+        const newRows = parsed.rows.slice(1).map((row) => {
+          const remapped: Record<string, any> = {};
+          parsed.headers.forEach((oldH, i) => {
+            remapped[newHeaders[i]] = row[oldH];
+          });
+          return remapped;
+        });
+        parsed = { headers: newHeaders, rows: newRows };
+      }
 
       const autoMapping = autoDetectMapping(parsed.headers, parsed.rows);
 
@@ -113,6 +134,16 @@ export default function App() {
         setStatusOverrides(JSON.parse(savedOverrides));
       }
 
+      const savedWebhookUrl = localStorage.getItem("gsv_webhook_url");
+      if (savedWebhookUrl) {
+        setWebhookUrl(savedWebhookUrl);
+      }
+
+      const savedFirstRowIsHeader = localStorage.getItem("gsv_first_row_header");
+      if (savedFirstRowIsHeader !== null) {
+        setFirstRowIsHeader(savedFirstRowIsHeader === "true");
+      }
+
       if (savedUrl && savedData && savedMapping) {
         setUrl(savedUrl);
         setSheetData(JSON.parse(savedData));
@@ -145,8 +176,10 @@ export default function App() {
   };
 
   // Status toggle handler
-  const handleToggleStatus = (itemId: string, currentStatus: string) => {
+  const handleToggleStatus = async (itemId: string, currentStatus: string, rawRow?: Record<string, any>) => {
     const nextStatus = currentStatus === "complete" || currentStatus === "completed" ? "pending" : "complete";
+
+    // Optimistic local update
     const updated = {
       ...statusOverrides,
       [itemId]: nextStatus
@@ -160,6 +193,34 @@ export default function App() {
         ...selectedItem,
         status: nextStatus
       });
+    }
+
+    // Fire webhook if configured
+    if (webhookUrl.trim()) {
+      setWebhookPendingId(itemId);
+      try {
+        await fetch(webhookUrl.trim(), {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            itemId,
+            previousStatus: currentStatus,
+            newStatus: nextStatus,
+            row: rawRow ?? {},
+            spreadsheetId: sheetData.spreadsheetId,
+            gid: sheetData.gid,
+            timestamp: new Date().toISOString()
+          })
+        });
+      } catch (err) {
+        console.error("Webhook request failed:", err);
+      } finally {
+        setWebhookPendingId(null);
+        // Refresh sheet data after webhook responds
+        if (!isDemo) {
+          await handleLoadSheet();
+        }
+      }
     }
   };
 
@@ -296,6 +357,16 @@ export default function App() {
           setMapping={setMapping}
           onResetDemo={handleResetDemo}
           isDemo={isDemo}
+          webhookUrl={webhookUrl}
+          onWebhookUrlChange={(val) => {
+            setWebhookUrl(val);
+            localStorage.setItem("gsv_webhook_url", val);
+          }}
+          firstRowIsHeader={firstRowIsHeader}
+          onFirstRowIsHeaderChange={(val) => {
+            setFirstRowIsHeader(val);
+            localStorage.setItem("gsv_first_row_header", String(val));
+          }}
         />
 
         {/* Sheet metadata banner if loaded */}
@@ -416,6 +487,7 @@ export default function App() {
                     index={index}
                     onClick={() => setSelectedItem(item)}
                     onToggleStatus={handleToggleStatus}
+                    webhookPendingId={webhookPendingId}
                   />
                 ))}
               </motion.div>
@@ -459,6 +531,7 @@ export default function App() {
         isOpen={selectedItem !== null}
         onClose={() => setSelectedItem(null)}
         onToggleStatus={handleToggleStatus}
+        webhookPendingId={webhookPendingId}
       />
 
       {/* Elegant minimalist footer */}

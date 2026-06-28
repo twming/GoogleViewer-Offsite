@@ -1,16 +1,18 @@
 import { useEffect } from "react";
 import { motion, AnimatePresence } from "motion/react";
-import { X, Layers, Tag, HelpCircle, FileSpreadsheet, Globe } from "lucide-react";
+import { X, Layers, Tag, FileSpreadsheet, Globe, Loader2 } from "lucide-react";
 import { ResolvedItem } from "../types";
 
 interface ItemModalProps {
   item: ResolvedItem | null;
   isOpen: boolean;
   onClose: () => void;
-  onToggleStatus: (id: string, currentStatus: string) => void;
+  onToggleStatus: (id: string, currentStatus: string, rawRow?: Record<string, any>) => void;
+  webhookPendingId: string | null;
 }
 
-export default function ItemModal({ item, isOpen, onClose, onToggleStatus }: ItemModalProps) {
+export default function ItemModal({ item, isOpen, onClose, onToggleStatus, webhookPendingId }: ItemModalProps) {
+  const isPending = item !== null && webhookPendingId === item.id;
   // Listen to escape key
   useEffect(() => {
     const handleEscape = (e: KeyboardEvent) => {
@@ -119,18 +121,25 @@ export default function ItemModal({ item, isOpen, onClose, onToggleStatus }: Ite
                         Description
                       </h4>
                       <button
-                        onClick={() => onToggleStatus(item.id, item.status)}
-                        className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-semibold border transition-all cursor-pointer ${
-                          item.status === "complete" || item.status === "completed"
-                            ? "bg-emerald-50 border-emerald-200 text-emerald-700 hover:bg-emerald-100"
-                            : "bg-amber-50 border-amber-200 text-amber-700 hover:bg-amber-100"
+                        onClick={() => { if (!isPending) onToggleStatus(item.id, item.status, item.raw); }}
+                        disabled={isPending}
+                        className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-semibold border transition-all ${
+                          isPending
+                            ? "bg-neutral-50 border-neutral-200 text-neutral-400 cursor-wait"
+                            : item.status === "complete" || item.status === "completed"
+                            ? "bg-emerald-50 border-emerald-200 text-emerald-700 hover:bg-emerald-100 cursor-pointer"
+                            : "bg-amber-50 border-amber-200 text-amber-700 hover:bg-amber-100 cursor-pointer"
                         }`}
-                        title="Click to toggle status"
+                        title={isPending ? "Waiting for webhook..." : "Click to toggle status"}
                       >
-                        <span className={`h-1.5 w-1.5 rounded-full ${
-                          item.status === "complete" || item.status === "completed" ? "bg-emerald-500" : "bg-amber-500"
-                        }`} />
-                        <span className="capitalize">{item.status}</span>
+                        {isPending ? (
+                          <Loader2 className="h-3 w-3 animate-spin" />
+                        ) : (
+                          <span className={`h-1.5 w-1.5 rounded-full ${
+                            item.status === "complete" || item.status === "completed" ? "bg-emerald-500" : "bg-amber-500"
+                          }`} />
+                        )}
+                        <span className="capitalize">{isPending ? "syncing..." : item.status}</span>
                       </button>
                     </div>
                     <p className="mt-3 text-neutral-600 leading-relaxed text-base whitespace-pre-line">
