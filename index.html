@@ -1,13 +1,760 @@
-<!doctype html>
+<!DOCTYPE html>
 <html lang="en">
-  <head>
-    <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>My Google AI Studio App</title>
-  </head>
-  <body>
-    <div id="root"></div>
-    <script type="module" src="/src/main.tsx"></script>
-  </body>
-</html>
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SheetViewer — Google Workspace Client</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            display: ['"Plus Jakarta Sans"', 'sans-serif'],
+            sans: ['Inter', 'sans-serif'],
+            mono: ['"JetBrains Mono"', 'monospace'],
+          }
+        }
+      }
+    }
+  </script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;600;700;800&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet" />
+  <script src="https://unpkg.com/lucide@latest/dist/umd/lucide.min.js"></script>
+  <style>
+    [hidden] { display: none !important; }
+    .line-clamp-1 { display: -webkit-box; -webkit-line-clamp: 1; -webkit-box-orient: vertical; overflow: hidden; }
+    .line-clamp-3 { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+    @keyframes spin { to { transform: rotate(360deg); } }
+    .spin { animation: spin 0.8s linear infinite; }
+    .card-img { transition: transform 0.5s; }
+    .card:hover .card-img { transform: scale(1.05); }
+  </style>
+</head>
+<body class="min-h-screen bg-neutral-50 text-neutral-800 antialiased" style="font-family: Inter, sans-serif;">
 
+<!-- ===== LOGIN VIEW ===== -->
+<div id="login-view" class="min-h-screen flex items-center justify-center px-4">
+  <div class="w-full max-w-sm">
+    <div class="flex flex-col items-center mb-8">
+      <div class="h-14 w-14 flex items-center justify-center rounded-2xl bg-neutral-900 text-white shadow-md mb-4">
+        <i data-lucide="file-spreadsheet" class="h-7 w-7"></i>
+      </div>
+      <h1 style="font-family:'Plus Jakarta Sans',sans-serif" class="font-extrabold text-neutral-900 text-2xl tracking-tight">SheetViewer</h1>
+      <p style="font-family:'JetBrains Mono',monospace" class="text-xs font-medium text-neutral-400 mt-1 uppercase tracking-wider">Google Workspace Client</p>
+    </div>
+    <div class="rounded-2xl border border-neutral-200 bg-white shadow-sm p-8">
+      <h2 style="font-family:'Plus Jakarta Sans',sans-serif" class="font-bold text-neutral-800 text-lg mb-6">Sign in to continue</h2>
+      <form id="login-form" class="flex flex-col gap-4">
+        <div class="flex flex-col gap-1.5">
+          <label style="font-family:'JetBrains Mono',monospace" class="text-xs font-bold text-neutral-500 uppercase tracking-wider">Username</label>
+          <input id="login-user" type="text" placeholder="Enter username" required autocomplete="username"
+            class="w-full rounded-xl border border-neutral-200 bg-white py-2.5 px-4 text-sm placeholder-neutral-400 focus:border-neutral-900 focus:outline-none transition-colors" />
+        </div>
+        <div class="flex flex-col gap-1.5">
+          <label style="font-family:'JetBrains Mono',monospace" class="text-xs font-bold text-neutral-500 uppercase tracking-wider">Password</label>
+          <div class="relative">
+            <input id="login-pass" type="password" placeholder="Enter password" required autocomplete="current-password"
+              class="w-full rounded-xl border border-neutral-200 bg-white py-2.5 pl-4 pr-10 text-sm placeholder-neutral-400 focus:border-neutral-900 focus:outline-none transition-colors" />
+            <button type="button" id="toggle-pass" class="absolute right-3 top-2.5 text-neutral-400 hover:text-neutral-600 transition-colors">
+              <i data-lucide="eye" class="h-4 w-4"></i>
+            </button>
+          </div>
+        </div>
+        <div id="login-error" hidden class="flex items-center gap-2 rounded-xl bg-red-50 border border-red-200 px-4 py-2.5 text-sm text-red-700">
+          <i data-lucide="alert-circle" class="h-4 w-4 shrink-0"></i>
+          <span>Invalid username or password.</span>
+        </div>
+        <button type="submit" id="login-btn"
+          class="mt-1 flex items-center justify-center gap-2 rounded-xl bg-neutral-900 hover:bg-neutral-800 disabled:bg-neutral-300 disabled:cursor-not-allowed text-white px-5 py-2.5 text-sm font-semibold transition-colors">
+          <i data-lucide="log-in" class="h-4 w-4"></i>
+          <span>Sign in</span>
+        </button>
+      </form>
+    </div>
+  </div>
+</div>
+
+<!-- ===== APP VIEW ===== -->
+<div id="app-view" hidden>
+
+  <!-- Header -->
+  <header class="sticky top-0 z-40 w-full border-b border-neutral-200/80 bg-white/80 backdrop-blur-md">
+    <div class="mx-auto flex h-16 max-w-7xl items-center justify-between px-4 sm:px-6 lg:px-8">
+      <div class="flex items-center gap-2.5">
+        <div class="h-10 w-10 flex items-center justify-center rounded-xl bg-neutral-900 text-white shadow-sm">
+          <i data-lucide="file-spreadsheet" class="h-5 w-5"></i>
+        </div>
+        <div>
+          <span style="font-family:'Plus Jakarta Sans',sans-serif" class="font-extrabold text-neutral-900 text-lg tracking-tight block">SheetViewer</span>
+          <span style="font-family:'JetBrains Mono',monospace" class="text-[10px] font-medium text-neutral-400 block -mt-1 uppercase tracking-wider">Google Workspace Client</span>
+        </div>
+      </div>
+      <div class="flex items-center gap-3">
+        <a id="open-sheet-link" href="#" target="_blank" rel="noopener noreferrer" hidden
+          class="hidden sm:inline-flex items-center gap-1.5 rounded-xl border border-neutral-200 hover:border-neutral-300 hover:bg-neutral-50 px-4 py-2 text-xs font-semibold text-neutral-700 transition-colors">
+          Open Google Sheet <i data-lucide="external-link" class="h-3.5 w-3.5 text-neutral-400 inline"></i>
+        </a>
+        <button id="logout-btn" title="Sign out"
+          class="inline-flex items-center gap-1.5 rounded-xl px-4 py-2 text-xs font-semibold border border-neutral-200 bg-white text-neutral-700 hover:bg-neutral-50 transition-colors">
+          <i data-lucide="log-out" class="h-4 w-4"></i>
+          <span class="hidden sm:inline">Sign out</span>
+        </button>
+        <button id="help-btn"
+          class="inline-flex items-center gap-1.5 rounded-xl px-4 py-2 text-xs font-semibold border border-neutral-200 bg-white text-neutral-700 hover:bg-neutral-50 transition-colors">
+          <i data-lucide="help-circle" class="h-4 w-4"></i>
+          <span class="hidden sm:inline">Instructions</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main -->
+  <main class="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8 flex flex-col gap-6">
+
+    <!-- Help -->
+    <div id="help-section" hidden class="rounded-2xl border border-neutral-200 bg-blue-50/60 p-6 text-sm text-neutral-700">
+      <h3 style="font-family:'Plus Jakarta Sans',sans-serif" class="font-bold text-neutral-900 mb-3 text-base">How to use SheetViewer</h3>
+      <ol class="list-decimal list-inside space-y-1.5 text-neutral-600 leading-relaxed">
+        <li>Open your Google Sheet and share it as <strong>"Anyone with the link can view"</strong>.</li>
+        <li>Copy the full URL and paste it into Spreadsheet Configuration below.</li>
+        <li>Click <strong>Load Data</strong> — column mapping is auto-detected from your headers.</li>
+        <li>Tick <strong>First row is header</strong> if the API doesn't detect your headers correctly.</li>
+        <li>Click any status badge to toggle it. A webhook URL fires a POST with all row data on each toggle.</li>
+      </ol>
+    </div>
+
+    <!-- Settings Panel -->
+    <div class="rounded-2xl border border-neutral-200 bg-white shadow-sm overflow-hidden">
+      <div id="settings-toggle" class="flex items-center justify-between px-6 py-4 bg-neutral-50/50 cursor-pointer border-b border-neutral-100 hover:bg-neutral-50 transition-colors select-none">
+        <div class="flex items-center gap-2.5">
+          <i data-lucide="settings" id="settings-icon" class="h-4 w-4 text-neutral-500" style="transition:transform .3s"></i>
+          <h3 style="font-family:'Plus Jakarta Sans',sans-serif" class="font-bold text-neutral-800 text-sm sm:text-base">Spreadsheet Configuration</h3>
+          <span id="demo-badge" class="inline-flex items-center gap-1 rounded-full bg-amber-50 border border-amber-200 px-2.5 py-0.5 text-xs font-medium text-amber-700">
+            <i data-lucide="sparkles" class="h-3 w-3"></i> Demo Sheet Active
+          </span>
+          <span id="custom-badge" hidden class="inline-flex items-center gap-1 rounded-full bg-emerald-50 border border-emerald-200 px-2.5 py-0.5 text-xs font-medium text-emerald-700">
+            <i data-lucide="file-spreadsheet" class="h-3 w-3"></i> Custom Sheet Active
+          </span>
+        </div>
+        <i data-lucide="chevron-down" id="settings-chevron" class="h-4 w-4 text-neutral-400" style="transition:transform .3s"></i>
+      </div>
+
+      <div id="settings-body" hidden class="p-6 flex flex-col gap-5">
+        <!-- URL -->
+        <div class="flex flex-col gap-2">
+          <label style="font-family:'JetBrains Mono',monospace" class="text-xs font-bold text-neutral-400 uppercase tracking-wider">Google Sheet URL Link</label>
+          <div class="flex flex-col sm:flex-row gap-3">
+            <div class="relative flex-1">
+              <i data-lucide="link" class="absolute left-3.5 top-3 h-4 w-4 text-neutral-400"></i>
+              <input id="url-input" type="url" placeholder="https://docs.google.com/spreadsheets/d/.../edit#gid=0"
+                class="w-full rounded-xl border border-neutral-200 bg-white py-2.5 pl-11 pr-4 text-sm placeholder-neutral-400 focus:border-neutral-900 focus:outline-none transition-colors" />
+            </div>
+            <div class="flex gap-2">
+              <button id="load-btn"
+                class="flex-1 sm:flex-none flex items-center justify-center gap-2 rounded-xl bg-neutral-900 hover:bg-neutral-800 disabled:bg-neutral-300 disabled:cursor-not-allowed text-white px-5 py-2.5 text-sm font-semibold transition-colors">
+                <i data-lucide="refresh-cw" id="load-icon" class="h-4 w-4"></i> Load Data
+              </button>
+              <button id="reset-btn" hidden
+                class="flex items-center gap-2 rounded-xl border border-neutral-200 hover:bg-neutral-50 px-4 py-2.5 text-sm font-semibold text-neutral-700 transition-colors">
+                Reset to Demo
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <!-- First row header -->
+        <label class="inline-flex items-center gap-2.5 cursor-pointer select-none w-fit">
+          <input id="first-row-header" type="checkbox" class="h-4 w-4 rounded border-neutral-300 accent-neutral-900 cursor-pointer" />
+          <span class="text-sm font-medium text-neutral-700">First row is header</span>
+          <span class="text-xs text-neutral-400">— treat row 1 as column names, not data</span>
+        </label>
+
+        <!-- Webhook -->
+        <div class="flex flex-col gap-2">
+          <label style="font-family:'JetBrains Mono',monospace" class="text-xs font-bold text-neutral-400 uppercase tracking-wider flex items-center gap-1.5">
+            <i data-lucide="webhook" class="h-3.5 w-3.5"></i> Status Webhook URL (optional)
+          </label>
+          <div class="relative">
+            <i data-lucide="webhook" class="absolute left-3.5 top-3 h-4 w-4 text-neutral-400"></i>
+            <input id="webhook-input" type="url" placeholder="https://your-webhook-endpoint.com/hook"
+              class="w-full rounded-xl border border-neutral-200 bg-white py-2.5 pl-11 pr-4 text-sm placeholder-neutral-400 focus:border-neutral-900 focus:outline-none transition-colors" />
+          </div>
+          <p class="text-[11px] text-neutral-400 leading-relaxed">When set, clicking a status button POSTs all row data to this URL, then refreshes the sheet.</p>
+        </div>
+
+        <!-- Error -->
+        <div id="error-box" hidden class="rounded-xl bg-red-50 border border-red-200 p-4 flex gap-3 text-sm text-red-800">
+          <i data-lucide="alert-circle" class="h-5 w-5 text-red-600 shrink-0"></i>
+          <div><strong>Loading Failed:</strong> <span id="error-msg"></span></div>
+        </div>
+
+        <!-- Column mapping -->
+        <div id="mapping-section" hidden class="pt-4 border-t border-neutral-100 flex flex-col gap-3">
+          <button id="mapping-toggle" class="flex items-center justify-between text-left text-neutral-700 hover:text-neutral-900 w-full">
+            <div class="flex items-center gap-2">
+              <i data-lucide="sliders-horizontal" class="h-4 w-4 text-neutral-500"></i>
+              <span style="font-family:'Plus Jakarta Sans',sans-serif" class="font-bold text-sm">Manual Column Mapping</span>
+            </div>
+            <i data-lucide="chevron-down" id="mapping-chevron" class="h-4 w-4 text-neutral-400" style="transition:transform .3s"></i>
+          </button>
+          <div id="mapping-body">
+            <div id="mapping-grid" class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-4 pt-3 pb-2"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Stats banner -->
+    <div id="stats-banner" hidden class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 rounded-2xl border border-neutral-200/80 bg-white px-6 py-4 shadow-sm">
+      <div class="flex items-center gap-3">
+        <div class="h-10 w-10 flex items-center justify-center rounded-full bg-neutral-100 text-neutral-600">
+          <i data-lucide="grid" class="h-5 w-5"></i>
+        </div>
+        <div>
+          <h4 id="stats-title" style="font-family:'Plus Jakarta Sans',sans-serif" class="font-bold text-neutral-900 text-sm"></h4>
+          <p id="stats-sub" class="text-xs text-neutral-500"></p>
+        </div>
+      </div>
+      <div id="stats-cols" class="flex flex-wrap items-center gap-2"></div>
+    </div>
+
+    <!-- Search + Sort -->
+    <div class="flex flex-col gap-5 pt-2">
+      <div class="flex flex-col md:flex-row gap-4 items-stretch md:items-center justify-between">
+        <div class="relative flex-1">
+          <i data-lucide="search" class="absolute left-3.5 top-3 h-4 w-4 text-neutral-400"></i>
+          <input id="search-input" type="text" placeholder="Fuzzy search items by title, desc, tag, or metadata columns..."
+            class="w-full rounded-xl border border-neutral-200 bg-white py-2.5 pl-11 pr-4 text-sm placeholder-neutral-400 focus:border-neutral-900 focus:outline-none transition-colors shadow-sm" />
+        </div>
+        <div class="flex items-center gap-2 shrink-0">
+          <i data-lucide="sliders-horizontal" class="h-4 w-4 text-neutral-400"></i>
+          <span class="text-xs font-medium text-neutral-500 hidden sm:inline">Sort:</span>
+          <select id="sort-select" class="rounded-xl border border-neutral-200 bg-white px-4 py-2.5 text-xs font-semibold text-neutral-700 focus:border-neutral-900 focus:outline-none cursor-pointer shadow-sm">
+            <option value="default">Default Order</option>
+            <option value="asc">Alphabetical (A-Z)</option>
+            <option value="desc">Alphabetical (Z-A)</option>
+          </select>
+        </div>
+      </div>
+      <div id="category-pills" class="flex flex-wrap gap-1.5"></div>
+    </div>
+
+    <!-- Cards -->
+    <div class="mt-2 min-h-[300px]">
+      <div id="cards-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6"></div>
+      <div id="empty-state" hidden class="flex flex-col items-center justify-center py-20 px-4 text-center rounded-3xl border border-dashed border-neutral-200 bg-white">
+        <i data-lucide="search-code" class="h-12 w-12 text-neutral-300"></i>
+        <h3 style="font-family:'Plus Jakarta Sans',sans-serif" class="mt-4 font-bold text-neutral-900 text-base">No spreadsheet items found</h3>
+        <p class="mt-2 text-xs text-neutral-400 max-w-md leading-relaxed">No matches for the current filters or search. Try resetting your query.</p>
+        <button id="reset-filters-btn"
+          class="mt-5 inline-flex items-center gap-1.5 rounded-xl border border-neutral-200 hover:border-neutral-300 hover:bg-neutral-50 px-4 py-2 text-xs font-semibold text-neutral-700 transition-all cursor-pointer">
+          <i data-lucide="rotate-ccw" class="h-3.5 w-3.5 text-neutral-500"></i> Reset Search &amp; Filters
+        </button>
+      </div>
+    </div>
+  </main>
+
+  <!-- Footer -->
+  <footer class="mt-20 border-t border-neutral-200/80 bg-white py-8">
+    <div class="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-neutral-400">
+      <p class="font-medium">Google Sheet Viewer Client &bull; Standard Spreadsheet Sandbox</p>
+      <div class="flex gap-4">
+        <button id="footer-help-btn" class="hover:text-neutral-600 transition-colors">Formatting Guide</button>
+        <span>&bull;</span>
+        <button id="footer-reset-btn" class="hover:text-neutral-600 transition-colors flex items-center gap-1">
+          <i data-lucide="rotate-ccw" class="h-3 w-3"></i> Reset App Data
+        </button>
+      </div>
+    </div>
+  </footer>
+</div>
+
+<!-- ===== MODAL ===== -->
+<div id="modal" hidden class="fixed inset-0 z-50 flex items-center justify-center p-4 sm:p-6 md:p-10 overflow-y-auto">
+  <div id="modal-backdrop" class="fixed inset-0 bg-neutral-900/60 backdrop-blur-sm"></div>
+  <div class="relative flex flex-col w-full max-w-5xl bg-white rounded-3xl shadow-2xl border border-neutral-100 overflow-hidden z-10 max-h-[90vh] md:max-h-[85vh]">
+    <button id="modal-close"
+      class="absolute top-4 right-4 z-20 flex items-center justify-center h-10 w-10 rounded-full bg-white/90 text-neutral-500 hover:text-neutral-800 shadow-md border border-neutral-100 transition-colors">
+      <i data-lucide="x" class="h-5 w-5"></i>
+    </button>
+    <div class="flex-1 overflow-y-auto">
+      <div class="grid grid-cols-1 md:grid-cols-12">
+        <div class="md:col-span-5 relative bg-neutral-50 min-h-[250px] md:min-h-[450px]">
+          <img id="modal-img" src="" alt="" referrerpolicy="no-referrer" class="w-full h-full object-cover md:absolute md:inset-0" />
+          <div class="absolute inset-0 bg-gradient-to-t from-black/40 via-transparent to-transparent md:bg-gradient-to-r md:from-black/10 md:to-transparent pointer-events-none"></div>
+          <div id="modal-category-badge" hidden class="absolute bottom-5 left-5 flex items-center gap-1.5 rounded-full bg-neutral-900/80 px-3.5 py-1.5 text-xs font-semibold text-white backdrop-blur-sm">
+            <i data-lucide="layers" class="h-3.5 w-3.5"></i>
+            <span id="modal-category-text"></span>
+          </div>
+        </div>
+        <div class="md:col-span-7 flex flex-col p-6 sm:p-8 md:p-10">
+          <div>
+            <h2 id="modal-title" style="font-family:'Plus Jakarta Sans',sans-serif" class="text-2xl sm:text-3xl font-extrabold text-neutral-900 tracking-tight leading-tight"></h2>
+            <div id="modal-tags" class="mt-4 flex flex-wrap gap-2"></div>
+          </div>
+          <div class="mt-6 flex-1">
+            <div class="flex items-center justify-between gap-4 border-b border-neutral-100 pb-2">
+              <h4 style="font-family:'JetBrains Mono',monospace" class="text-xs font-bold uppercase tracking-wider text-neutral-400">Description</h4>
+              <button id="modal-status-btn" class="inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-semibold border transition-all cursor-pointer">
+                <span id="modal-status-indicator"></span>
+                <span id="modal-status-text" class="capitalize"></span>
+              </button>
+            </div>
+            <p id="modal-desc" class="mt-3 text-neutral-600 leading-relaxed text-base whitespace-pre-line"></p>
+          </div>
+          <div class="mt-8 pt-6 border-t border-neutral-100">
+            <h4 style="font-family:'JetBrains Mono',monospace" class="text-xs font-bold uppercase tracking-wider text-neutral-400 flex items-center gap-1.5 mb-3">
+              <i data-lucide="file-spreadsheet" class="h-3.5 w-3.5"></i> Spreadsheet Details
+            </h4>
+            <div class="overflow-hidden rounded-xl border border-neutral-200 bg-neutral-50/50">
+              <table class="w-full text-left text-sm border-collapse">
+                <tbody id="modal-raw-table"></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+// =================== CREDENTIALS ===================
+// Edit these to change login credentials.
+const LOGIN_USER = "admin";
+const LOGIN_PASS  = "password";
+
+// =================== DEMO DATA ===================
+const DEMO_HEADERS = ["Item Name","Image URL","Description","Product Category","Tags","Price","Rating","Availability","Status"];
+const DEMO_ROWS = [
+  {"Item Name":"Minimalist Mechanical Keyboard","Image URL":"https://images.unsplash.com/photo-1587829741301-dc798b83add3?q=80&w=800&auto=format&fit=crop","Description":"A beautiful 65% mechanical keyboard featuring hot-swappable switches, keycaps made from durable double-shot PBT, and a sleek bead-blasted aluminum frame. Perfect for writers and developers who appreciate satisfying tactile feedback.","Product Category":"Input Devices","Tags":"Keyboard, Desk Setup, Mechanical, Productivity","Price":"$149.00","Rating":"4.8/5","Availability":"In Stock","Status":"pending"},
+  {"Item Name":"Premium Walnut Headphone Stand","Image URL":"https://images.unsplash.com/photo-1546435770-a3e426bf472b?q=80&w=800&auto=format&fit=crop","Description":"Sculpted from a solid piece of American Walnut and anchored by a heavy matte-black steel base. Designed to perfectly cradle your premium over-ear headphones while keeping your workspace organized.","Product Category":"Audio Accessories","Tags":"Organizer, Wood, Walnut, Audio","Price":"$69.00","Rating":"4.9/5","Availability":"In Stock","Status":"complete"},
+  {"Item Name":"Aluminum Laptop Stand","Image URL":"https://images.unsplash.com/photo-1611186871348-b1ce696e52c9?q=80&w=800&auto=format&fit=crop","Description":"An ergonomic laptop stand forged from aerospace-grade aluminum. Lifts your laptop 6 inches to eye level, preventing neck strain. The hollow center provides excellent ventilation.","Product Category":"Office Ergonomics","Tags":"Stand, Aluminum, Ergonomics, Laptop","Price":"$45.00","Rating":"4.7/5","Availability":"In Stock","Status":"pending"},
+  {"Item Name":"Ceramic Matte Coffee Mug","Image URL":"https://images.unsplash.com/photo-1514432324607-a09d9b4aefdd?q=80&w=800&auto=format&fit=crop","Description":"A hand-thrown ceramic mug finished in a beautiful matte-eggshell glaze. Thick walls retain heat longer. Holds 12oz of your favorite filter coffee or tea.","Product Category":"Lifestyle","Tags":"Mug, Ceramic, Coffee, Minimalist","Price":"$24.00","Rating":"4.6/5","Availability":"In Stock","Status":"complete"},
+  {"Item Name":"Premium Merino Wool Desk Mat","Image URL":"https://images.unsplash.com/photo-1585776245991-cf89dd7fc73a?q=80&w=800&auto=format&fit=crop","Description":"Crafted from 100% natural Merino wool felt. Dampens keyboard vibration and protects your desk surface. Features a non-slip natural cork backing.","Product Category":"Desk Accessories","Tags":"Mat, Wool, Felt, Desk Protector","Price":"$59.00","Rating":"4.8/5","Availability":"Low Stock","Status":"pending"},
+  {"Item Name":"Mid-Century Bauhaus Desk Lamp","Image URL":"https://images.unsplash.com/photo-1507473885765-e6ed057f782c?q=80&w=800&auto=format&fit=crop","Description":"An iconic desk lamp inspired by Bauhaus geometry. Adjustable solid brass arm and matte-charcoal dome shade. High-CRI LEDs emit warm, flicker-free lighting that reduces eye strain.","Product Category":"Lighting","Tags":"Lamp, Bauhaus, Brass, Lighting, Warm","Price":"$189.00","Rating":"4.9/5","Availability":"Pre-order","Status":"pending"},
+  {"Item Name":"Concrete Desk Tray Organizer","Image URL":"https://images.unsplash.com/photo-1595079676339-1534801ad6cf?q=80&w=800&auto=format&fit=crop","Description":"Cast by hand from architectural-grade concrete with felt pads on the base. Perfect for storing pens, paperclips, and keys. Raw texture contrasts beautifully with wooden desks.","Product Category":"Desk Accessories","Tags":"Concrete, Organizer, Desk Tray, Stationery","Price":"$32.00","Rating":"4.5/5","Availability":"In Stock","Status":"complete"},
+  {"Item Name":"Architectural Monstera Plant","Image URL":"https://images.unsplash.com/photo-1485955900006-10f4d324d411?q=80&w=800&auto=format&fit=crop","Description":"A healthy Monstera Deliciosa in a contemporary matte-white terracotta planter. Iconic split leaves purify the air and inject natural energy into any home office or studio.","Product Category":"Plants & Decor","Tags":"Plant, Monstera, Decor, Terracotta, Air Purifier","Price":"$48.00","Rating":"4.7/5","Availability":"In Stock","Status":"pending"},
+];
+const DEMO_MAPPING = {title:"Item Name",image:"Image URL",description:"Description",category:"Product Category",tags:"Tags",status:"Status"};
+const FALLBACK_IMG = "https://images.unsplash.com/photo-1544383835-bda2bc66a55d?q=80&w=600&auto=format&fit=crop";
+
+// =================== STATE ===================
+const S = {
+  url:"", headers:[], rows:[],
+  mapping:{title:"",image:"",description:"",category:"",tags:"",status:""},
+  isDemo:true, isLoading:false,
+  searchQuery:"", selectedCategory:"All", sortBy:"default",
+  selectedItem:null,
+  statusOverrides:{}, webhookUrl:"", webhookPendingId:null,
+  firstRowIsHeader:false,
+};
+
+// =================== UTILS ===================
+function esc(s) {
+  return String(s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;");
+}
+function parseSheetUrl(url) {
+  const id = (url.match(/\/d\/([a-zA-Z0-9-_]+)/)||[])[1]||null;
+  const gid = (url.match(/[#&?]gid=([0-9]+)/)||[])[1]||"0";
+  return {spreadsheetId:id, gid};
+}
+function parseGvizResponse(text) {
+  const m = text.match(/google\.visualization\.Query\.setResponse\(([\s\S]*?)\);/);
+  if (!m) throw new Error("Invalid response. Ensure the sheet is public (Anyone with link can view).");
+  const json = JSON.parse(m[1]);
+  if (json.status === "error") throw new Error(json.errors?.[0]?.detailed_message || "Access denied.");
+  const t = json.table;
+  if (!t?.cols || !t?.rows) throw new Error("No readable data found. Make sure the first row contains headers.");
+  const headers = t.cols.map((c,i) => c.label?.trim() || `Column ${String.fromCharCode(65+i)}`);
+  const rows = t.rows.map(r => {
+    const row = {};
+    headers.forEach((h,i) => { const cell=r.c?.[i]; row[h]=cell?(cell.f??cell.v??""):""; });
+    return row;
+  });
+  return {headers, rows};
+}
+function autoDetectMapping(headers, rows) {
+  const lc = headers.map(h => h.toLowerCase());
+  const find = (...kws) => { for (const kw of kws) { const i=lc.findIndex(h=>h.includes(kw)); if(i!==-1) return headers[i]; } return ""; };
+  return {
+    title: find("item name","product name","title","name","item","product","label","heading","subject") || headers[0] || "",
+    image: find("image url","photo url","image","pic","photo","img","thumbnail","picture","illustration","src","link","url") ||
+      headers.find(h=>rows[0]&&/^https?:/.test(String(rows[0][h]||""))&&/\.(jpe?g|png|webp|gif)/i.test(String(rows[0][h]||"")))||"",
+    description: find("description","desc","about","details","info","bio","notes","summary","text","specification") || headers[2] || "",
+    category: find("product category","category","group","type","department","genre","class"),
+    tags: find("tags","tag","keywords","labels","attributes"),
+    status: find("status","state","progress","availability","completed","done","pending","condition"),
+  };
+}
+function transformDriveLink(url) {
+  if (!url) return url;
+  const m1 = url.match(/drive\.google\.com\/file\/d\/([a-zA-Z0-9-_]+)/);
+  if (m1) return `https://lh3.googleusercontent.com/d/${m1[1]}`;
+  const m2 = url.match(/drive\.google\.com\/(?:open|uc)\?.*?id=([a-zA-Z0-9-_]+)/);
+  if (m2) return `https://lh3.googleusercontent.com/d/${m2[1]}`;
+  return url;
+}
+function resolveItems(rows, mapping, overrides) {
+  return rows.map((row,i) => {
+    const rawTitle = String(row[mapping.title]||"");
+    const id = rawTitle.slice(0,20).replace(/\W+/g,"-").toLowerCase() + "-" + i;
+    const title = (rawTitle || `Unnamed Item ${i+1}`).trim();
+    let imageUrl = transformDriveLink(String(row[mapping.image]||"").trim());
+    if (!imageUrl || !/^https?:/.test(imageUrl)) imageUrl = FALLBACK_IMG;
+    const description = String(row[mapping.description]||"No description provided.").trim();
+    const category = mapping.category ? String(row[mapping.category]||"").trim() : "";
+    const tags = mapping.tags && row[mapping.tags]
+      ? String(row[mapping.tags]).split(/[,;，；\n]/).map(t=>t.trim()).filter(Boolean) : [];
+    let status = "pending";
+    if (mapping.status && row[mapping.status]!=null) { const v=String(row[mapping.status]).trim().toLowerCase(); if(v) status=v; }
+    if (overrides[id]) status = overrides[id];
+    return {id, title, imageUrl, description, category, tags, status, raw:row};
+  });
+}
+function isDone(status) { return status==="complete"||status==="completed"; }
+function getFiltered() {
+  let items = resolveItems(S.rows, S.mapping, S.statusOverrides);
+  if (S.selectedCategory !== "All") items = items.filter(i => i.category===S.selectedCategory);
+  if (S.searchQuery.trim()) {
+    const q = S.searchQuery.toLowerCase();
+    items = items.filter(it =>
+      it.title.toLowerCase().includes(q)||it.description.toLowerCase().includes(q)||
+      it.category.toLowerCase().includes(q)||it.tags.some(t=>t.toLowerCase().includes(q))||
+      Object.values(it.raw).some(v=>String(v).toLowerCase().includes(q))
+    );
+  }
+  if (S.sortBy==="asc") items.sort((a,b)=>a.title.localeCompare(b.title));
+  if (S.sortBy==="desc") items.sort((a,b)=>b.title.localeCompare(a.title));
+  return items;
+}
+
+// =================== RENDER ===================
+function renderCards() {
+  const items = getFiltered();
+  const grid = document.getElementById("cards-grid");
+  const empty = document.getElementById("empty-state");
+  if (!items.length) { grid.innerHTML=""; empty.removeAttribute("hidden"); lucide.createIcons(); return; }
+  empty.setAttribute("hidden","");
+  const spinSvg = `<svg class="h-3 w-3 spin" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 12a9 9 0 1 1-6.219-8.56"/></svg>`;
+  grid.innerHTML = items.map(item => {
+    const done = isDone(item.status);
+    const pending = S.webhookPendingId === item.id;
+    const btnCls = pending ? "bg-neutral-50 border-neutral-200 text-neutral-400 cursor-wait"
+      : done ? "bg-emerald-50 border-emerald-200 text-emerald-700 hover:bg-emerald-100 cursor-pointer"
+      : "bg-amber-50 border-amber-200 text-amber-700 hover:bg-amber-100 cursor-pointer";
+    return `<div class="card flex flex-col overflow-hidden rounded-2xl border border-neutral-200/80 bg-white shadow-sm hover:border-neutral-300 hover:shadow-md cursor-pointer h-full transition-all duration-300" data-item-id="${esc(item.id)}">
+      <div class="relative w-full overflow-hidden bg-neutral-100" style="aspect-ratio:16/10">
+        <img src="${esc(item.imageUrl)}" alt="${esc(item.title)}" referrerpolicy="no-referrer" loading="lazy" class="card-img h-full w-full object-cover" onerror="this.src='${FALLBACK_IMG}'" />
+        ${item.category?`<div class="absolute top-3 left-3 flex items-center gap-1.5 rounded-full bg-white/95 px-3 py-1 text-xs font-semibold text-neutral-800 shadow-sm backdrop-blur-sm pointer-events-none"><i data-lucide="layers" class="h-3.5 w-3.5 text-neutral-500"></i>${esc(item.category)}</div>`:""}
+      </div>
+      <div class="flex flex-1 flex-col p-5">
+        <h3 style="font-family:'Plus Jakarta Sans',sans-serif" class="text-lg font-bold text-neutral-900 line-clamp-1 tracking-tight">${esc(item.title)}</h3>
+        <div class="mt-2.5 flex items-start gap-3 justify-between">
+          <p class="text-sm text-neutral-500 line-clamp-3 leading-relaxed flex-1">${esc(item.description)}</p>
+          <button data-status-id="${esc(item.id)}" data-status-val="${esc(item.status)}" ${pending?"disabled":""} title="${pending?"Waiting for webhook...":"Click to toggle status"}"
+            class="shrink-0 inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-semibold border transition-all ${btnCls}">
+            ${pending ? spinSvg : `<span class="h-1.5 w-1.5 rounded-full ${done?"bg-emerald-500":"bg-amber-500"}"></span>`}
+            <span class="capitalize">${esc(pending?"syncing...":item.status)}</span>
+          </button>
+        </div>
+        ${item.tags.length?`<div class="mt-4 flex flex-wrap gap-1.5 pt-3 border-t border-neutral-100">
+          ${item.tags.slice(0,3).map(t=>`<span class="inline-flex items-center gap-1 rounded-md bg-neutral-50 px-2 py-0.5 text-[11px] font-medium text-neutral-600 border border-neutral-100"><i data-lucide="tag" class="h-2.5 w-2.5 text-neutral-400"></i>${esc(t)}</span>`).join("")}
+          ${item.tags.length>3?`<span class="inline-flex items-center rounded-md bg-neutral-50 px-1.5 py-0.5 text-[11px] font-medium text-neutral-400 border border-neutral-100">+${item.tags.length-3}</span>`:""}
+        </div>`:""}
+      </div>
+    </div>`;
+  }).join("");
+  lucide.createIcons();
+}
+
+function renderPills() {
+  const cats = ["All", ...new Set(resolveItems(S.rows,S.mapping,S.statusOverrides).map(i=>i.category).filter(Boolean))];
+  const el = document.getElementById("category-pills");
+  if (cats.length<=2) { el.innerHTML=""; return; }
+  el.innerHTML = cats.map(cat => {
+    const a = S.selectedCategory===cat;
+    return `<button data-cat="${esc(cat)}" class="rounded-full px-4 py-1.5 text-xs font-medium border transition-all cursor-pointer ${a?"bg-neutral-900 border-neutral-900 text-white":"bg-white border-neutral-200 text-neutral-600 hover:border-neutral-300 hover:bg-neutral-50"}">${esc(cat)}</button>`;
+  }).join("");
+}
+
+function renderStats() {
+  const all = resolveItems(S.rows, S.mapping, S.statusOverrides);
+  const banner = document.getElementById("stats-banner");
+  if (!all.length) { banner.setAttribute("hidden",""); return; }
+  banner.removeAttribute("hidden");
+  document.getElementById("stats-title").textContent = S.isDemo ? "Aesthetic Workspace Setups (Demo)" : "Connected Spreadsheet Records";
+  document.getElementById("stats-sub").innerHTML = `Found <strong class="text-neutral-700">${all.length}</strong> items &bull; Column mapping verified`;
+  document.getElementById("stats-cols").innerHTML =
+    `<span class="text-xs font-semibold text-neutral-400 uppercase tracking-wider mr-1" style="font-family:'JetBrains Mono',monospace">Mapped Columns:</span>
+    <span class="inline-flex items-center gap-1 rounded-md bg-neutral-100 px-2.5 py-1 text-xs font-medium text-neutral-700 border border-neutral-200">Title: <strong>${esc(S.mapping.title)}</strong></span>
+    ${S.mapping.image?`<span class="inline-flex items-center gap-1 rounded-md bg-neutral-100 px-2.5 py-1 text-xs font-medium text-neutral-700 border border-neutral-200">Image: <strong>${esc(S.mapping.image)}</strong></span>`:""}`;
+}
+
+function renderMapping() {
+  const sec = document.getElementById("mapping-section");
+  if (!S.headers.length) { sec.setAttribute("hidden",""); return; }
+  sec.removeAttribute("hidden");
+  const fields = [
+    {key:"title",label:"Title / Name",icon:"type",req:true},
+    {key:"image",label:"Image URL",icon:"image",req:false},
+    {key:"description",label:"Description",icon:"file-text",req:false},
+    {key:"category",label:"Category",icon:"layers",req:false},
+    {key:"tags",label:"Tags (Commas)",icon:"tag",req:false},
+    {key:"status",label:"Status",icon:"check-square",req:false},
+  ];
+  document.getElementById("mapping-grid").innerHTML = fields.map(f =>
+    `<div class="flex flex-col gap-1.5">
+      <label style="font-family:'JetBrains Mono',monospace" class="text-[11px] font-bold text-neutral-500 uppercase tracking-wider flex items-center gap-1">
+        <i data-lucide="${f.icon}" class="h-3 w-3 text-neutral-400"></i> ${f.label}
+      </label>
+      <select data-map-field="${f.key}" class="w-full rounded-lg border border-neutral-200 bg-white px-2 py-1.5 text-xs text-neutral-700 focus:border-neutral-900 focus:outline-none">
+        ${!f.req?`<option value="">-- None --</option>`:""}
+        ${S.headers.map(h=>`<option value="${esc(h)}" ${S.mapping[f.key]===h?"selected":""}>${esc(h)}</option>`).join("")}
+      </select>
+    </div>`
+  ).join("");
+  lucide.createIcons();
+}
+
+function renderHeader() {
+  const link = document.getElementById("open-sheet-link");
+  if (!S.isDemo && S.url) { link.removeAttribute("hidden"); link.href=S.url; } else link.setAttribute("hidden","");
+  document.getElementById("demo-badge")[S.isDemo?"removeAttribute":"setAttribute"]("hidden","");
+  document.getElementById("custom-badge")[S.isDemo?"setAttribute":"removeAttribute"]("hidden","");
+  document.getElementById("reset-btn")[S.isDemo?"setAttribute":"removeAttribute"]("hidden","");
+  document.getElementById("url-input").value = S.url;
+  document.getElementById("webhook-input").value = S.webhookUrl;
+  document.getElementById("first-row-header").checked = S.firstRowIsHeader;
+  document.getElementById("sort-select").value = S.sortBy;
+  document.getElementById("search-input").value = S.searchQuery;
+}
+
+function renderAll() { renderHeader(); renderStats(); renderPills(); renderCards(); renderMapping(); }
+
+// =================== MODAL ===================
+function openModal(itemId) {
+  const all = resolveItems(S.rows, S.mapping, S.statusOverrides);
+  S.selectedItem = all.find(i => i.id===itemId) || null;
+  if (!S.selectedItem) return;
+  refreshModal();
+  document.getElementById("modal").removeAttribute("hidden");
+  document.body.style.overflow = "hidden";
+}
+function closeModal() {
+  document.getElementById("modal").setAttribute("hidden","");
+  document.body.style.overflow = "";
+  S.selectedItem = null;
+}
+function refreshModal() {
+  const item = S.selectedItem;
+  if (!item) return;
+  const done = isDone(item.status);
+  const pending = S.webhookPendingId === item.id;
+  document.getElementById("modal-img").src = item.imageUrl;
+  document.getElementById("modal-img").alt = item.title;
+  document.getElementById("modal-img").onerror = function(){this.src=FALLBACK_IMG;};
+  document.getElementById("modal-title").textContent = item.title;
+  document.getElementById("modal-desc").textContent = item.description;
+  const catBadge = document.getElementById("modal-category-badge");
+  if (item.category) { catBadge.removeAttribute("hidden"); document.getElementById("modal-category-text").textContent=item.category; }
+  else catBadge.setAttribute("hidden","");
+  document.getElementById("modal-tags").innerHTML = item.tags.map(t=>
+    `<span class="inline-flex items-center gap-1 rounded-full bg-neutral-100/80 px-3 py-1 text-xs font-medium text-neutral-700 border border-neutral-100"><i data-lucide="tag" class="h-3 w-3 text-neutral-500"></i>${esc(t)}</span>`
+  ).join("");
+  const btn = document.getElementById("modal-status-btn");
+  btn.className = `inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-semibold border transition-all ${
+    pending?"bg-neutral-50 border-neutral-200 text-neutral-400 cursor-wait"
+    :done?"bg-emerald-50 border-emerald-200 text-emerald-700 hover:bg-emerald-100 cursor-pointer"
+    :"bg-amber-50 border-amber-200 text-amber-700 hover:bg-amber-100 cursor-pointer"}`;
+  btn.disabled = pending;
+  const spinSvg = `<svg class="h-3 w-3 spin" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 12a9 9 0 1 1-6.219-8.56"/></svg>`;
+  btn.innerHTML = pending
+    ? `${spinSvg}<span class="capitalize">syncing...</span>`
+    : `<span class="h-1.5 w-1.5 rounded-full ${done?"bg-emerald-500":"bg-amber-500"}"></span><span class="capitalize">${esc(item.status)}</span>`;
+  document.getElementById("modal-raw-table").innerHTML = Object.entries(item.raw).map(([k,v]) => {
+    const vs=String(v); const isUrl=/^https?:\/\//.test(vs);
+    return `<tr class="border-b border-neutral-100 last:border-b-0 hover:bg-neutral-50/50 transition-colors">
+      <td class="px-4 py-2.5 font-medium text-neutral-500 bg-neutral-100/20 w-1/3 border-r border-neutral-100 text-xs">${esc(k)}</td>
+      <td class="px-4 py-2.5 text-neutral-800 break-words text-sm">${
+        isUrl?`<a href="${esc(vs)}" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1 text-blue-600 hover:underline font-medium">Open Link <i data-lucide="globe" class="h-3.5 w-3.5"></i></a>`
+        :(vs||`<span class="text-neutral-300 italic text-xs">Empty</span>`)
+      }</td></tr>`;
+  }).join("");
+  lucide.createIcons();
+}
+
+// =================== ACTIONS ===================
+function openSettings(force) {
+  const body = document.getElementById("settings-body");
+  const open = force!==undefined ? force : body.hasAttribute("hidden");
+  body[open?"removeAttribute":"setAttribute"]("hidden","");
+  document.getElementById("settings-chevron").style.transform = open?"rotate(180deg)":"";
+  document.getElementById("settings-icon").style.transform = open?"rotate(45deg)":"";
+}
+
+async function loadSheet(urlOverride) {
+  const urlToLoad = (urlOverride!==undefined ? urlOverride : S.url).trim();
+  if (!urlToLoad) return;
+  const btn=document.getElementById("load-btn"), icon=document.getElementById("load-icon");
+  btn.disabled=true; icon.classList.add("spin");
+  document.getElementById("error-box").setAttribute("hidden","");
+  const {spreadsheetId,gid} = parseSheetUrl(urlToLoad);
+  if (!spreadsheetId) { showErr("Invalid URL. Ensure it contains '/d/SPREADSHEET_ID'."); btn.disabled=false; icon.classList.remove("spin"); return; }
+  try {
+    const res = await fetch(`https://docs.google.com/spreadsheets/d/${spreadsheetId}/gviz/tq?tqx=out:json&gid=${gid}`);
+    if (!res.ok) throw new Error(`HTTP ${res.status}. Confirm the sheet is shared as public.`);
+    let {headers,rows} = parseGvizResponse(await res.text());
+    if (S.firstRowIsHeader && rows.length>0) {
+      const first=rows[0], newH=headers.map(h=>String(first[h]??h).trim()||h);
+      rows=rows.slice(1).map(row=>{const r={};headers.forEach((h,i)=>{r[newH[i]]=row[h];});return r;});
+      headers=newH;
+    }
+    S.headers=headers; S.rows=rows; S.mapping=autoDetectMapping(headers,rows);
+    S.isDemo=false; S.selectedCategory="All"; S.url=urlToLoad;
+    localStorage.setItem("gsv_sheet_url",urlToLoad);
+    localStorage.setItem("gsv_sheet_data",JSON.stringify({headers,rows,spreadsheetId,gid}));
+    localStorage.setItem("gsv_sheet_mapping",JSON.stringify(S.mapping));
+    renderAll();
+  } catch(err) { showErr(err.message||"An unexpected error occurred."); }
+  btn.disabled=false; icon.classList.remove("spin");
+}
+
+function showErr(msg) {
+  document.getElementById("error-msg").textContent=msg;
+  document.getElementById("error-box").removeAttribute("hidden");
+  openSettings(true);
+}
+
+async function toggleStatus(itemId, currentStatus) {
+  if (S.webhookPendingId) return;
+  const next = isDone(currentStatus) ? "pending" : "complete";
+  S.statusOverrides={...S.statusOverrides,[itemId]:next};
+  localStorage.setItem("gsv_status_overrides",JSON.stringify(S.statusOverrides));
+  if (S.selectedItem?.id===itemId) S.selectedItem={...S.selectedItem,status:next};
+  renderCards();
+  if (S.selectedItem) refreshModal();
+  if (S.webhookUrl.trim()) {
+    S.webhookPendingId=itemId; renderCards(); if (S.selectedItem) refreshModal();
+    const all=resolveItems(S.rows,S.mapping,S.statusOverrides), item=all.find(i=>i.id===itemId);
+    const {spreadsheetId,gid}=parseSheetUrl(S.url);
+    try {
+      await fetch(S.webhookUrl.trim(),{method:"POST",headers:{"Content-Type":"application/json"},
+        body:JSON.stringify({itemId,previousStatus:currentStatus,newStatus:next,row:item?.raw??{},spreadsheetId,gid,timestamp:new Date().toISOString()})});
+    } catch(e){console.error("Webhook error:",e);}
+    S.webhookPendingId=null;
+    if (!S.isDemo) await loadSheet(); else {renderCards(); if(S.selectedItem) refreshModal();}
+  }
+}
+
+function doReset() {
+  S.url=""; S.headers=DEMO_HEADERS; S.rows=DEMO_ROWS; S.mapping=DEMO_MAPPING;
+  S.isDemo=true; S.selectedCategory="All"; S.searchQuery=""; S.statusOverrides={};
+  ["gsv_sheet_url","gsv_sheet_data","gsv_sheet_mapping","gsv_status_overrides"].forEach(k=>localStorage.removeItem(k));
+  document.getElementById("error-box").setAttribute("hidden","");
+  renderAll();
+}
+
+// =================== PERSIST ===================
+function loadState() {
+  try {
+    const g=k=>localStorage.getItem(k);
+    if (g("gsv_status_overrides")) S.statusOverrides=JSON.parse(g("gsv_status_overrides"));
+    if (g("gsv_webhook_url")) S.webhookUrl=g("gsv_webhook_url");
+    if (g("gsv_first_row_header")) S.firstRowIsHeader=g("gsv_first_row_header")==="true";
+    if (g("gsv_sheet_url")&&g("gsv_sheet_data")&&g("gsv_sheet_mapping")) {
+      S.url=g("gsv_sheet_url");
+      const d=JSON.parse(g("gsv_sheet_data")); S.headers=d.headers; S.rows=d.rows;
+      S.mapping=JSON.parse(g("gsv_sheet_mapping")); S.isDemo=false;
+    } else { S.headers=DEMO_HEADERS; S.rows=DEMO_ROWS; S.mapping=DEMO_MAPPING; S.isDemo=true; }
+  } catch(e) { S.headers=DEMO_HEADERS; S.rows=DEMO_ROWS; S.mapping=DEMO_MAPPING; S.isDemo=true; }
+}
+
+// =================== AUTH ===================
+function showApp() {
+  document.getElementById("login-view").setAttribute("hidden","");
+  document.getElementById("app-view").removeAttribute("hidden");
+  loadState(); renderAll(); lucide.createIcons();
+}
+function showLogin() {
+  document.getElementById("app-view").setAttribute("hidden","");
+  document.getElementById("login-view").removeAttribute("hidden");
+  S.selectedItem=null; lucide.createIcons();
+}
+
+// =================== EVENTS ===================
+document.getElementById("login-form").addEventListener("submit", function(e) {
+  e.preventDefault();
+  const btn=document.getElementById("login-btn");
+  btn.disabled=true;
+  btn.innerHTML=`<span class="h-4 w-4 rounded-full border-2 border-white/30 border-t-white spin inline-block"></span><span>Signing in...</span>`;
+  setTimeout(()=>{
+    if (document.getElementById("login-user").value===LOGIN_USER && document.getElementById("login-pass").value===LOGIN_PASS) {
+      sessionStorage.setItem("gsv_auth","1"); showApp();
+    } else {
+      document.getElementById("login-error").removeAttribute("hidden");
+      btn.disabled=false; btn.innerHTML=`<i data-lucide="log-in" class="h-4 w-4"></i><span>Sign in</span>`; lucide.createIcons();
+    }
+  },400);
+});
+document.getElementById("toggle-pass").addEventListener("click",function(){
+  const inp=document.getElementById("login-pass"), t=inp.type==="password";
+  inp.type=t?"text":"password";
+  this.innerHTML=t?`<i data-lucide="eye-off" class="h-4 w-4"></i>`:`<i data-lucide="eye" class="h-4 w-4"></i>`; lucide.createIcons();
+});
+document.getElementById("logout-btn").addEventListener("click",()=>{sessionStorage.removeItem("gsv_auth"); showLogin();});
+document.getElementById("help-btn").addEventListener("click",function(){
+  const sec=document.getElementById("help-section"), open=sec.hasAttribute("hidden");
+  sec[open?"removeAttribute":"setAttribute"]("hidden","");
+  this.className=`inline-flex items-center gap-1.5 rounded-xl px-4 py-2 text-xs font-semibold border transition-colors ${open?"bg-neutral-900 border-neutral-900 text-white":"bg-white border-neutral-200 text-neutral-700 hover:bg-neutral-50"}`;
+});
+document.getElementById("settings-toggle").addEventListener("click",()=>openSettings());
+document.getElementById("load-btn").addEventListener("click",()=>{S.url=document.getElementById("url-input").value.trim(); loadSheet(S.url);});
+document.getElementById("url-input").addEventListener("keydown",e=>{if(e.key==="Enter"){S.url=e.target.value.trim(); loadSheet(S.url);}});
+document.getElementById("reset-btn").addEventListener("click",doReset);
+document.getElementById("first-row-header").addEventListener("change",function(){
+  S.firstRowIsHeader=this.checked; localStorage.setItem("gsv_first_row_header",String(this.checked));
+  if (S.url.trim()) loadSheet(S.url);
+});
+document.getElementById("webhook-input").addEventListener("input",function(){S.webhookUrl=this.value; localStorage.setItem("gsv_webhook_url",this.value);});
+document.getElementById("mapping-toggle").addEventListener("click",function(){
+  const body=document.getElementById("mapping-body"), open=body.hasAttribute("hidden");
+  body[open?"removeAttribute":"setAttribute"]("hidden","");
+  document.getElementById("mapping-chevron").style.transform=open?"rotate(180deg)":"";
+});
+document.getElementById("mapping-grid").addEventListener("change",function(e){
+  const sel=e.target.closest("[data-map-field]"); if(!sel) return;
+  S.mapping[sel.dataset.mapField]=sel.value; localStorage.setItem("gsv_sheet_mapping",JSON.stringify(S.mapping));
+  renderStats(); renderPills(); renderCards();
+});
+document.getElementById("search-input").addEventListener("input",function(){S.searchQuery=this.value; renderCards(); renderPills();});
+document.getElementById("sort-select").addEventListener("change",function(){S.sortBy=this.value; renderCards();});
+document.getElementById("category-pills").addEventListener("click",function(e){
+  const btn=e.target.closest("[data-cat]"); if(!btn) return;
+  S.selectedCategory=btn.dataset.cat; renderPills(); renderCards();
+});
+document.getElementById("cards-grid").addEventListener("click",function(e){
+  const statusBtn=e.target.closest("[data-status-id]");
+  if (statusBtn) { e.stopPropagation(); if(!statusBtn.disabled) toggleStatus(statusBtn.dataset.statusId,statusBtn.dataset.statusVal); return; }
+  const card=e.target.closest("[data-item-id]"); if(card) openModal(card.dataset.itemId);
+});
+document.getElementById("reset-filters-btn").addEventListener("click",()=>{
+  S.searchQuery=""; S.selectedCategory="All"; document.getElementById("search-input").value=""; renderCards(); renderPills();
+});
+document.getElementById("modal-close").addEventListener("click",closeModal);
+document.getElementById("modal-backdrop").addEventListener("click",closeModal);
+document.getElementById("modal-status-btn").addEventListener("click",function(){if(S.selectedItem&&!this.disabled) toggleStatus(S.selectedItem.id,S.selectedItem.status);});
+document.getElementById("footer-help-btn").addEventListener("click",()=>{
+  document.getElementById("help-section").removeAttribute("hidden"); window.scrollTo({top:0,behavior:"smooth"});
+  document.getElementById("help-btn").className="inline-flex items-center gap-1.5 rounded-xl px-4 py-2 text-xs font-semibold border transition-colors bg-neutral-900 border-neutral-900 text-white";
+});
+document.getElementById("footer-reset-btn").addEventListener("click",doReset);
+document.addEventListener("keydown",e=>{if(e.key==="Escape"&&S.selectedItem) closeModal();});
+
+// =================== BOOT ===================
+if (sessionStorage.getItem("gsv_auth")==="1") { showApp(); } else { lucide.createIcons(); }
+</script>
+</body>
+</html>
